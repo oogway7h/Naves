@@ -5,7 +5,14 @@ interface
 uses
   uCola,
   Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms,
-  Dialogs, Menus;
+  Dialogs, Menus, ExtCtrls;
+
+
+const
+  ST_MENU    = 3;
+  ST_JUGANDO = 0;
+  ST_GANO    = 1;
+  ST_PERDIO  = 2;
 
 type
   TForm1 = class(TForm)
@@ -18,15 +25,28 @@ type
     procedure JugarClick(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure SalirClick(Sender: TObject);
+
+    procedure FormDestroy(Sender: TObject);
+    procedure FormMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure FormPaint(Sender: TObject);
+
   private
     User        : PCB;      // Personaje del usuario
     Q           : Cola;     // Cola del Planificador
-    Estado      : Integer;  // 0=Jugando, 1=ganar, 2=perder
+    Estado      : Integer;  // 0=Jugando, 1=ganar, 2=perder, 3=menu
 
+    bmpMenu     : TBitmap;
+    bmpJugador  : TBitmap;
+    bmpEnemigo  : TBitmap;
+    bmpBalaU    : TBitmap;
+    bmpBalaE    : TBitmap;
+    bmpFondo    : TBitmap;
 
     BalasActivas: Integer;             // limite 9 balas
-    NavesVivas  : Integer;             //cuantos enemigos quedan
+    NavesVivas  : Integer;             // cuantos enemigos quedan
     PosEnemigos : Array[1..3] of PCB;  // para detectar colisiones
+
+    BotonJugar  : TRect;
 
     procedure InitJuego();
     procedure cicloJuego;
@@ -39,6 +59,9 @@ type
     procedure Dibujar(P:PCB);
     procedure Borrar(P:PCB);
     procedure Rectangulo(x,y, Ancho, Alto, Color : Integer);
+
+    procedure CargarImagenes;
+    procedure DibujarMenu;
 
     function MaxX : Integer;
     function MaxY : Integer;
@@ -54,20 +77,133 @@ var
 implementation
 {$R *.dfm}
 
+procedure TForm1.CargarImagenes;
+begin
+  bmpMenu:= TBitmap.Create;
+  bmpJugador:= TBitmap.Create;
+  bmpEnemigo:= TBitmap.Create;
+  bmpBalaU:= TBitmap.Create;
+  bmpBalaE:= TBitmap.Create;
+  bmpFondo:= TBitmap.Create;
+
+  try
+
+    if FileExists('assets/menu.bmp') then bmpMenu.LoadFromFile('assets/menu.bmp');
+    if FileExists('assets/jugador.bmp') then bmpJugador.LoadFromFile('assets/jugador.bmp');
+    if FileExists('assets/enemigo.bmp') then bmpEnemigo.LoadFromFile('assets/enemigo.bmp');
+    if FileExists('assets/bala_user.bmp') then bmpBalaU.LoadFromFile('assets/bala_user.bmp');
+    if FileExists('assets/bala_enemy.bmp') then bmpBalaE.LoadFromFile('assets/bala_enemy.bmp');
+    if FileExists('assets/fondo_juego.bmp') then bmpFondo.LoadFromFile('assets/fondo_juego.bmp');
+
+    bmpJugador.Transparent := True;
+    bmpJugador.TransparentColor := clFuchsia;
+
+    bmpEnemigo.Transparent := True;
+    bmpEnemigo.TransparentColor := clFuchsia;
+
+    bmpBalaU.Transparent := True;
+    bmpBalaU.TransparentColor := clFuchsia;
+
+    bmpBalaE.Transparent := True;
+    bmpBalaE.TransparentColor := clFuchsia;
+
+  except
+    ShowMessage('Advertencia: No se encontraron algunas imágenes .bmp');
+  end;
+end;
+
 procedure TForm1.FormCreate(Sender: TObject);
 begin
   Q := Cola.Create;
   Randomize;
   DoubleBuffered := True; // Evita el parpadeo
-  Color := clBlack;
+  //Color := clBlack;
+
+  CargarImagenes;
+  Estado := ST_MENU;
+  DibujarMenu();
+
 end;
 
+procedure TForm1.FormDestroy(Sender: TObject);
+begin
+  bmpMenu.Free;
+  bmpJugador.Free;
+  bmpEnemigo.Free;
+  bmpBalaU.Free;
+  bmpBalaE.Free;
+  bmpFondo.Free;
+  Q.Free;
+end;
+
+procedure TForm1.FormPaint(Sender: TObject);
+begin
+  if Estado = ST_MENU then DibujarMenu();
+end;
+
+procedure TForm1.FormMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  if Estado = ST_MENU then
+  begin
+    InitJuego();
+    cicloJuego();
+  end;
+end;
+
+procedure TForm1.DibujarMenu;
+var
+  Texto: String;
+  AnchoTexto, AltoTexto, XTexto, YTexto: Integer;
+begin
+
+  if (bmpMenu <> nil) and (not bmpMenu.Empty) then
+     Canvas.StretchDraw(ClientRect, bmpMenu)
+  else
+  begin
+     Canvas.Brush.Color := clNavy;
+     Canvas.FillRect(ClientRect);
+  end;
+
+  //BotonJugar := Rect(
+    //  (MaxX div 2) - 60,
+      //(MaxY div 2) + 20,
+      //(MaxX div 2) + 60,
+      //(MaxY div 2) + 60
+  //);
+
+
+  Canvas.Pen.Color := clWhite;
+  Canvas.Brush.Color := clGray;
+  //Canvas.Rectangle(BotonJugar);
+
+  //Texto := 'JUGAR';
+  //Canvas.Font.Size := 12;
+  Canvas.Font.Color := clWhite;
+  Canvas.Font.Style := [fsBold];
+
+  AnchoTexto := Canvas.TextWidth(Texto);
+  AltoTexto  := Canvas.TextHeight(Texto);
+
+  //XTexto := BotonJugar.Left + ((BotonJugar.Right - BotonJugar.Left) div 2) - (AnchoTexto div 2);
+  //YTexto := BotonJugar.Top + ((BotonJugar.Bottom - BotonJugar.Top) div 2) - (AltoTexto div 2);
+
+  //Canvas.Brush.Style := bsClear;
+  //Canvas.TextOut(XTexto, YTexto, Texto);
+  //Canvas.Brush.Style := bsSolid;
+
+
+  Canvas.Font.Size := 24;
+  Texto := 'Space Wars';
+  AnchoTexto := Canvas.TextWidth(Texto);
+  Canvas.Brush.Style := bsClear;
+  Canvas.TextOut((MaxX div 2) - (AnchoTexto div 2), 50, Texto);
+end;
 procedure TForm1.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 var
   B,B2,B3 : PCB;
-
 begin
-  if Estado <> 0 then Exit;
+  if Estado <> ST_JUGANDO then Exit;
 
   case Key of
     VK_LEFT : Begin
@@ -80,7 +216,7 @@ begin
     VK_RIGHT : Begin
        Borrar(User);
        User.x := User.x + 10;
-       if User.x > MaxX then User.x := MaxX-User.Ancho;
+       if User.x > MaxX - User.Ancho then User.x := MaxX - User.Ancho;
        Dibujar(User);
     End;
 
@@ -101,49 +237,54 @@ begin
     End;
 
     VK_SPACE : Begin
-       if BalasActivas < 9 then
+       if BalasActivas <= 6 then
        begin
          B.Tipo:= BALAU;
          B.Color:= clYellow;
          B.ancho:= 5;
          B.Alto:= 15;
          B.y:= user.y - B.alto;
-         B.x:= user.x + (user.Ancho div 2); // Bala centrada
+         B.x:= user.x + (user.Ancho div 2);
          B.Hora:= GetTickCount;
          B.Retardo := 20;
          B.Dir:=1;
          Dibujar(B);
          Q.Meter(B);
 
-
-
+         // Bala 2 izquierda
          B2.Tipo:=BALAU;
          B2.Color:=clRed;
          B2.Ancho:=15;
          B2.Alto:=5;
          B2.x:=user.x;
-         B2.y:=user.y-b.alto;
+         B2.y:=user.y-10;
          B2.Hora:=GetTickCount;
          B2.Retardo:=20;
          B2.Dir:=0;
          Dibujar(B2);
          Q.Meter(B2);
 
-
+         // Bala 3 derecha
          B3.Tipo:=BALAU;
          B3.Color:=clRed;
          B3.Ancho:=15;
          B3.Alto:=5;
          B3.x:=user.x+user.Ancho;
-         B3.y:=user.y-b.alto;
+         B3.y:=user.y-10;
          B3.Hora:=GetTickCount;
          B3.Retardo:=20;
          B3.Dir:=2;
          Dibujar(B3);
          Q.Meter(B3);
 
-         Inc(BalasActivas);
+         BalasActivas := BalasActivas + 3;
        end;
+    End;
+
+
+    VK_ESCAPE: Begin
+       Estado := ST_MENU;
+       DibujarMenu;
     End;
   end;
 end;
@@ -153,58 +294,64 @@ var
   i: Integer;
 begin
   Q.Init;
-  Canvas.Brush.Color := clBlack;
-  Canvas.FillRect(ClientRect);
+  if (bmpFondo <> nil) and (not bmpFondo.Empty) then
+     Canvas.StretchDraw(ClientRect, bmpFondo)
+  else
+  begin
+     Canvas.Brush.Color := clBlack;
+     Canvas.FillRect(ClientRect);
+  end;
 
-  Estado := 0;
+  Estado := ST_JUGANDO;
   BalasActivas := 0;
   NavesVivas := 3;
 
-  // Usuario
+
   user.Tipo  := -1;
   user.Ancho := 40;
-  user.Alto  := 20;
+  user.Alto  := 40;
   user.Color := clLime;
-  user.x := 10;
+  user.x := (MaxX div 2) - 20;
   user.y := MaxY - user.Alto - 10;
   Dibujar(user);
 
-  PosEnemigos[1].PID   := 1;
-  PosEnemigos[1].Tipo  := NAVE;
-  PosEnemigos[1].Ancho := 30;
-  PosEnemigos[1].Alto  := 40;
-  PosEnemigos[1].Color := clRed;
-  PosEnemigos[1].x     := 10;
-  PosEnemigos[1].y     := MaxY div 2;
-  PosEnemigos[1].Hora  := GetTickCount();
+  // Izquierda
+  PosEnemigos[1].PID    := 1;
+  PosEnemigos[1].Tipo   := NAVE;
+  PosEnemigos[1].Ancho  := 40;
+  PosEnemigos[1].Alto   := 40;
+  PosEnemigos[1].Color  := clRed;
+  PosEnemigos[1].x      := 10;
+  PosEnemigos[1].y      := MaxY div 2;
+  PosEnemigos[1].Hora   := GetTickCount();
   PosEnemigos[1].Retardo := 30;
-  PosEnemigos[1].Dir   := 2; //2=Arriba, 3=Abajo
+  PosEnemigos[1].Dir    := 2; //2=Arriba, 3=Abajo
   Q.Meter(PosEnemigos[1]);
 
   // centro arriba
-  PosEnemigos[2].PID   := 2;
-  PosEnemigos[2].Tipo  := NAVE;
-  PosEnemigos[2].Ancho := 40;
-  PosEnemigos[2].Alto  := 30;
-  PosEnemigos[2].Color := clFuchsia;
-  PosEnemigos[2].x     := (MaxX div 2) - 20;
-  PosEnemigos[2].y     := 10;
-  PosEnemigos[2].Hora  := GetTickCount();
+  PosEnemigos[2].PID    := 2;
+  PosEnemigos[2].Tipo   := NAVE;
+  PosEnemigos[2].Ancho  := 40;
+  PosEnemigos[2].Alto   := 40;
+  PosEnemigos[2].Color  := clFuchsia;
+  PosEnemigos[2].x      := (MaxX div 2) - 20;
+  PosEnemigos[2].y      := 10;
+  PosEnemigos[2].Hora   := GetTickCount();
   PosEnemigos[2].Retardo := 40;
-  PosEnemigos[2].Dir   := 0; // 0=Derecha, 1=Izquierda
+  PosEnemigos[2].Dir    := 0; // 0=Derecha, 1=Izquierda
   Q.Meter(PosEnemigos[2]);
 
   // Derecha
-  PosEnemigos[3].PID   := 3;
-  PosEnemigos[3].Tipo  := NAVE;
-  PosEnemigos[3].Ancho := 30;
-  PosEnemigos[3].Alto  := 40;
-  PosEnemigos[3].Color := clRed;
-  PosEnemigos[3].x     := MaxX - 40;
-  PosEnemigos[3].y     := MaxY div 2;
-  PosEnemigos[3].Hora  := GetTickCount();
+  PosEnemigos[3].PID    := 3;
+  PosEnemigos[3].Tipo   := NAVE;
+  PosEnemigos[3].Ancho  := 40;
+  PosEnemigos[3].Alto   := 40;
+  PosEnemigos[3].Color  := clRed;
+  PosEnemigos[3].x      := MaxX - 50;
+  PosEnemigos[3].y      := MaxY div 2;
+  PosEnemigos[3].Hora   := GetTickCount();
   PosEnemigos[3].Retardo := 30;
-  PosEnemigos[3].Dir   := 3; // Empieza bajando
+  PosEnemigos[3].Dir    := 3; // Empieza bajando
   Q.Meter(PosEnemigos[3]);
 end;
 
@@ -222,11 +369,18 @@ end;
 
 procedure TForm1.cicloJuego;
 begin
-  while (Estado = 0) do
+  while (Estado = ST_JUGANDO) do
   begin
     Application.ProcessMessages();
     Planificador();
     Sleep(1);
+  end;
+
+  if Estado <> ST_JUGANDO then
+  begin
+     Sleep(1500);
+     Estado := ST_MENU;
+     DibujarMenu;
   end;
 end;
 
@@ -252,13 +406,12 @@ procedure TForm1.moverBalaN(PRUN: PCB);
 begin
   Borrar(PRUN);
 
-
   if PRUN.Dir = 0 then
-     PRUN.x := PRUN.x + 8
+      PRUN.x := PRUN.x + 8
   else if PRUN.Dir = 1 then
-     PRUN.y := PRUN.y + 8
+      PRUN.y := PRUN.y + 8
   else if PRUN.Dir = 2 then
-     PRUN.x := PRUN.x - 8;
+      PRUN.x := PRUN.x - 8;
 
   if HayColision(PRUN, User) then
   begin
@@ -281,13 +434,14 @@ var
   Golpe: Boolean;
 begin
   Borrar(PRUN);
-  if PRUN.Dir =1 then  //para que las balas de los lados salgan en diagonal borrar el if
-     PRUN.y := PRUN.y - 8;
+
+  if PRUN.Dir = 1 then  // para que las balas de los lados salgan en diagonal borrar el if
+      PRUN.y := PRUN.y - 8;
 
   if PRUN.Dir = 0 then
-     PRUN.x := PRUN.x - 5
+      PRUN.x := PRUN.x - 5
   else if PRUN.Dir = 2 then
-     PRUN.x := PRUN.x + 5;
+      PRUN.x := PRUN.x + 5;
 
   Golpe := False;
 
@@ -313,9 +467,9 @@ begin
 
   if (PRUN.y > 0) and (PRUN.x > 0) and (PRUN.x < MaxX) then
   begin
-     Dibujar(PRUN);
-     PRUN.Hora := GetTickCount;
-     Q.Meter(PRUN);
+      Dibujar(PRUN);
+      PRUN.Hora := GetTickCount;
+      Q.Meter(PRUN);
   end
   else
   begin
@@ -338,13 +492,13 @@ begin
   // Si la nave está muerta no crear nuevas balas obviaso pa
   if (PRUN.PID >= 1) and (PosEnemigos[PRUN.PID].Tipo = -1) then
   begin
-     Borrar(PRUN);
-     Exit;
+      Borrar(PRUN);
+      Exit;
   end;
 
   Borrar(PRUN);
 
-  //nave de la izquierda
+  //nave del centro
   if (PRUN.PID = 2) then
   begin
     if PRUN.Dir = 0 then PRUN.x := PRUN.x + 5 else PRUN.x := PRUN.x - 5;
@@ -352,12 +506,12 @@ begin
     if PRUN.x <= 0 then PRUN.Dir := 0;
   end;
 
-  //nave del centro
+  //nave de la izquierda
   if (PRUN.PID = 1) then
   begin
     if PRUN.Dir = 2 then PRUN.y := PRUN.y - 5 else PRUN.y := PRUN.y + 5; // 2=Arriba, 3=Abajo
     if PRUN.y <= 0 then PRUN.Dir := 3;
-    if PRUN.y >= (MaxY div 2) then PRUN.Dir := 2;
+    if PRUN.y >= (MaxY -PRUN.Ancho) then PRUN.Dir := 2;
   end;
 
   //nave derecha
@@ -365,71 +519,117 @@ begin
   begin
     if PRUN.Dir = 2 then PRUN.y := PRUN.y - 5 else PRUN.y := PRUN.y + 5;
     if PRUN.y <= 0 then PRUN.Dir := 3;
-    if PRUN.y >= (MaxY div 2) then PRUN.Dir := 2;
+    if PRUN.y >= (MaxY-PRUN.Ancho) then PRUN.Dir := 2;
   end;
 
   Dibujar(PRUN);
   PRUN.Hora := GetTickCount;
 
   if (PRUN.PID >= 1) and (PRUN.PID <= 3) then
-     PosEnemigos[PRUN.PID] := PRUN;
+      PosEnemigos[PRUN.PID] := PRUN;
 
   Q.Meter(PRUN);
 
   if Random(40) = 0 then
   begin
-     B.Tipo:= BALAN;
-     B.Color:= clWhite;
-     B.ancho:= 6;
-     B.Alto:= 15;
-     B.Retardo:= 20;
-     B.Hora:= GetTickCount;
+      B.Tipo:= BALAN;
+      B.Color:= clWhite;
+      B.ancho:= 6;
+      B.Alto:= 15;
+      B.Retardo:= 20;
+      B.Hora:= GetTickCount;
 
 
-     if (PRUN.PID = 1) then // Izquierda dispara a la derecha
-     begin
-       B.x   := PRUN.x + PRUN.Ancho + 2;
-       B.y   := PRUN.y + (PRUN.Alto div 2);
-       B.Dir := 0;
-       B.Ancho := 15; B.Alto := 6;
-     end;
+      if (PRUN.PID = 1) then // Izquierda dispara a la derecha
+      begin
+        B.x    := PRUN.x + PRUN.Ancho + 2;
+        B.y    := PRUN.y + (PRUN.Alto div 2);
+        B.Dir := 0;
+        B.Ancho := 15; B.Alto := 6;
+      end;
 
-     if (PRUN.PID = 2) then // centro dispara hacia abajo
-     begin
-       B.x   := PRUN.x + (PRUN.Ancho div 2);
-       B.y   := PRUN.y + PRUN.Alto + 2;
-       B.Dir := 1;
-       B.Ancho := 6; B.Alto := 15;
-     end;
+      if (PRUN.PID = 2) then // centro dispara hacia abajo
+      begin
+        B.x    := PRUN.x + (PRUN.Ancho div 2);
+        B.y    := PRUN.y + PRUN.Alto + 2;
+        B.Dir := 1;
+        B.Ancho := 6; B.Alto := 15;
+      end;
 
-     if (PRUN.PID = 3) then // derecha disara hacia la izquierda
-     begin
-       B.x   := PRUN.x - 15 - 2;
-       B.y   := PRUN.y + (PRUN.Alto div 2);
-       B.Dir := 2;
-       B.Ancho := 15; B.Alto := 6;
-     end;
+      if (PRUN.PID = 3) then // derecha disara hacia la izquierda
+      begin
+        B.x    := PRUN.x - 15 - 2;
+        B.y    := PRUN.y + (PRUN.Alto div 2);
+        B.Dir := 2;
+        B.Ancho := 15; B.Alto := 6;
+      end;
 
-     Q.Meter(B);
+      Q.Meter(B);
   end;
 end;
 
 procedure TForm1.FinDelJuego(Mensaje: String);
 begin
-  Estado := 1;
+  Estado := ST_GANO;
   ShowMessage(Mensaje);
 end;
 
 procedure TForm1.Dibujar(P: PCB);
 begin
-  Rectangulo(P.x, P.y, P.Ancho, P.Alto, P.Color);
+
+  if P.Tipo = -1 then //usuario
+  begin
+     if bmpJugador.Empty = False then
+        Canvas.StretchDraw(Rect(P.x, P.y, P.x + P.Ancho+15, P.y + P.Alto+15), bmpJugador)
+     else
+        Rectangulo(P.x, P.y, P.Ancho, P.Alto, clLime);
+  end
+  else if P.Tipo = NAVE then // enemigo
+  begin
+     if bmpEnemigo.Empty = False then
+        Canvas.StretchDraw(Rect(P.x, P.y, P.x + P.Ancho+15, P.y + P.Alto+15), bmpEnemigo)
+     else
+        Rectangulo(P.x, P.y, P.Ancho, P.Alto, clRed);
+  end
+  else if P.Tipo = BALAU then //bala usuario
+  begin
+     if bmpBalaU.Empty = False then
+        Canvas.StretchDraw(Rect(P.x, P.y, P.x + P.Ancho+15, P.y + P.Alto+15), bmpBalaU)
+     else
+        Rectangulo(P.x, P.y, P.Ancho, P.Alto, clYellow);
+  end
+  else if P.Tipo = BALAN then //bala enemigo
+  begin
+     if bmpBalaE.Empty = False then
+        Canvas.StretchDraw(Rect(P.x, P.y, P.x + P.Ancho+15, P.y + P.Alto+15), bmpBalaE)
+     else
+        Rectangulo(P.x, P.y, P.Ancho, P.Alto, clWhite);
+  end;
 end;
 
 procedure TForm1.Borrar(P: PCB);
+var
+  DestRect, SourceRect: TRect;
 begin
-  Rectangulo(P.x, P.y, P.Ancho, P.Alto, Color);
-end;
+  //el rectangulo que se va a limpiar
+  DestRect := Rect(P.x, P.y, P.x + P.Ancho + 15, P.y + P.Alto + 15);
 
+  if (bmpFondo <> nil) and (not bmpFondo.Empty) then
+  begin
+    //calcular el pedazo de la imagen de fondo para esa posivion
+    SourceRect.Left   := DestRect.Left   * bmpFondo.Width  div ClientWidth;
+    SourceRect.Top    := DestRect.Top    * bmpFondo.Height div ClientHeight;
+    SourceRect.Right  := DestRect.Right  * bmpFondo.Width  div ClientWidth;
+    SourceRect.Bottom := DestRect.Bottom * bmpFondo.Height div ClientHeight;
+
+    //copia ese pedazo del fondo al canvas
+    Canvas.CopyRect(DestRect, bmpFondo.Canvas, SourceRect);
+  end
+  else
+  begin
+    Rectangulo(P.x, P.y, P.Ancho+15, P.Alto+15, clBlack);
+  end;
+end;
 procedure TForm1.Rectangulo(x, y, Ancho, Alto, Color: Integer);
 begin
   Canvas.Pen.Color := Color;

@@ -13,7 +13,10 @@ object Form1: TForm1
   Font.Style = []
   Menu = MainMenu
   OnCreate = FormCreate
+  OnDestroy = FormDestroy
   OnKeyDown = FormKeyDown
+  OnMouseDown = FormMouseDown
+  OnPaint = FormPaint
   TextHeight = 13
   object MainMenu: TMainMenu
     Left = 472
